@@ -240,8 +240,7 @@ function start(mode, onlyCodes){
   showPreviewBanner();
   var left=settings.time; var tm=$('timer'); tm.style.display='block'; tm.textContent='⏱️ '+left;
   clearInterval(timerId);
-  timerId=setInterval(function(){ left--; tm.textContent='⏱️ '+left; if(left===10) say('Noch zehn Sekunden!',true); if(left<=0){ startPlay(); } },1000);
-  say(mode==='states' ? 'Schau dir die Karte gut an! Zeig auf ein Bundesland, dann sag ich dir den Namen.' : 'Schau dir die Hauptstädte gut an! Zeig auf einen Punkt, dann sag ich dir den Namen.', true);
+  timerId=setInterval(function(){ left--; tm.textContent='⏱️ '+left; if(left<=0){ startPlay(); } },1000);
 }
 function showPreviewBanner(){
   banner.style.display='flex';
@@ -250,12 +249,12 @@ function showPreviewBanner(){
     '<button class="btn green nav" data-act="ready">✅ Ich bin bereit!</button>';
   setTimeout(function(){ var b=banner.querySelector('.nav'); if(b) setFocus(b); },50);
 }
-function previewHover(c){
+function previewHover(c,speak){
   if(!G||G.phase!=='preview'||!c) return;
   var n = G.mode==='states' ? GEO.S[c].name : GEO.S[c].cap + (G.mode==='caps' && GEO.S[c].cap!==GEO.S[c].name ? '' : '');
   var pv=$('pvName'); if(pv){ pv.textContent=n; pv.style.color=COL[c]; }
   CODES.forEach(function(k){ regionEls[k].classList.toggle('cur',k===c); });
-  say(G.mode==='states' ? [n] : [n,'in',GEO.S[c].name]);
+  if(speak) say(G.mode==='states' ? [n] : [n,'in',GEO.S[c].name],true);
 }
 function startPlay(){
   clearInterval(timerId); $('timer').style.display='none';
@@ -272,7 +271,6 @@ function startPlay(){
   tray.style.display='grid';
   buildTray();
   updProg();
-  say(G.mode==='states' ? 'Jetzt du! Nimm ein Teil und leg es an die richtige Stelle.' : 'Jetzt du! Nimm eine Stadt und leg sie auf den richtigen Punkt.', true);
   focusFirstPiece();
 }
 function buildTray(){
@@ -314,10 +312,10 @@ function pick(c){
     flt.appendChild(s);
     var tag=document.createElement('div'); tag.className='capfloat'; tag.textContent=GEO.S[c].name;
     tag.style.position='absolute'; tag.style.left=G.off[0]+'px'; tag.style.top=(G.off[1]-40)+'px'; tag.style.fontSize='34px'; flt.appendChild(tag);
-    say([GEO.S[c].name,'Wo liegt das?'],true);
+    say([GEO.S[c].name],true);
   } else {
     var dv=document.createElement('div'); dv.className='capfloat'; dv.textContent=GEO.S[c].cap; flt.appendChild(dv); G.off=[0,0];
-    say([GEO.S[c].cap,'Wo liegt das?'],true);
+    say([GEO.S[c].cap],true);
   }
   flt.style.display='block';
   var hn=$('heldName'); hn.textContent='👉 '+(G.mode==='states'?GEO.S[c].name:GEO.S[c].cap); hn.style.color=COL[c]; hn.style.display='block';
@@ -419,7 +417,7 @@ document.addEventListener('mousemove',function(e){
   }
   var pc = e.target.closest ? e.target.closest('.pc') : null;
   if(pc!==hoverPiece){ hoverPiece=pc; clearTimeout(hoverTimer);
-    if(pc && G && !G.held){ var c2=pc.getAttribute('data-piece'); hoverTimer=setTimeout(function(){ say(G.mode==='states'?GEO.S[c2].name:GEO.S[c2].cap); },250); } }
+  }
 });
 document.addEventListener('click',function(e){
   unlockSpeech();
@@ -428,7 +426,7 @@ document.addEventListener('click',function(e){
   var act=e.target.closest && e.target.closest('[data-act]');
   if(act){ doAct(act.getAttribute('data-act')); return; }
   if(!G||!$('game').classList.contains('on')) return;
-  if(G.phase==='preview'){ return; }
+  if(G.phase==='preview'){ var mp0=stageToMap(p); var c0=G.mode==='states'?codeAt(mp0,[e.clientX,e.clientY]):codeAt(mp0); if(c0) previewHover(c0,true); return; }
   var pc=e.target.closest && e.target.closest('.pc');
   if(G.held){
     var mp=stageToMap(p);
@@ -444,7 +442,7 @@ function doAct(a){
   else if(a==='ready') startPlay();
   else if(a==='home'){ clearInterval(timerId); if(G&&G.held)drop(); G=null; show('menu'); focusFirstNav(); }
   else if(a==='time'){ settings.time = settings.time===60?90: settings.time===90?30:60; saveSettings(); updOpts(); sndPick(); }
-  else if(a==='voice'){ settings.voice=!settings.voice; saveSettings(); updOpts(); say('Vorlesen an',true); }
+  else if(a==='voice'){ settings.voice=!settings.voice; saveSettings(); updOpts(); sndPick(); }
 }
 function updOpts(){ $('optTime').textContent='⏱️ Anschauen: '+settings.time+' Sek.'; $('optVoice').textContent= settings.voice?'🔊 Vorlesen: an':'🔇 Vorlesen: aus'; }
 updOpts();
@@ -453,7 +451,7 @@ updOpts();
 var navFocus=null;
 function clearFocus(){ var f=document.querySelectorAll('.focus'); for(var i=0;i<f.length;i++) f[i].classList.remove('focus'); }
 function setFocus(e){ clearFocus(); navFocus=e; if(e){ e.classList.add('focus');
-  if(e.classList.contains('pc') && G){ var c=e.getAttribute('data-piece'); if(inputMode==='keys') say(G.mode==='states'?GEO.S[c].name:GEO.S[c].cap); } } }
+ } }
 function visibleNavs(){ var scr=document.querySelector('.screen.on'); if(!scr) return []; var all=scr.querySelectorAll('.nav'); var out=[];
   for(var i=0;i<all.length;i++){ var e=all[i]; if(e.classList.contains('gone')) continue; if(e.offsetParent===null) continue; out.push(e);} return out; }
 function rectC(e){ var r=e.getBoundingClientRect(); return [r.left+r.width/2, r.top+r.height/2]; }
