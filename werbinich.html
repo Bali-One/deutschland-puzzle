@@ -28,13 +28,13 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0c1330;font-family:
 #dots{display:flex;gap:14px;flex:1;justify-content:center}
 #dots i{width:30px;height:30px;border-radius:50%;background:rgba(255,255,255,.15);display:block}
 #dots i.s3{background:#7DDE92}#dots i.s2{background:#FFD166}#dots i.s1{background:#FFB38A}#dots i.cur{outline:4px solid #fff}
-#card{position:absolute;left:110px;top:130px;width:620px;height:620px;border-radius:60px;background:#fff;box-shadow:0 14px 0 rgba(0,0,0,.3);transition:transform .5s}
+#card{position:absolute;left:110px;top:130px;width:620px;height:620px;border-radius:60px;overflow:hidden;background:#2c2560 radial-gradient(circle,rgba(255,255,255,.10) 3px,transparent 4px) 0 0/34px 34px;box-shadow:0 14px 0 rgba(0,0,0,.3);transition:transform .5s}
 #card.won{transform:scale(1.04) rotate(-2deg);box-shadow:0 0 0 14px #7DDE92,0 14px 0 rgba(0,0,0,.3)}
-#card .layer{position:absolute;left:60px;top:60px;width:500px;height:500px}
-#card .layer svg{width:100%;height:100%}
-#sil svg{filter:brightness(0)}
-#col{clip-path:circle(0% at 50% 50%);-webkit-clip-path:circle(0% at 50% 50%);transition:clip-path .8s ease,-webkit-clip-path .8s ease}
-#card .q{position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:#FF9EC7;color:#14204a;font-size:80px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 0 rgba(0,0,0,.25)}
+#col{position:absolute;inset:0;background:#fff;clip-path:circle(0% at 50% 50%);-webkit-clip-path:circle(0% at 50% 50%);transition:clip-path .9s ease,-webkit-clip-path .9s ease}
+#col svg{position:absolute;left:60px;top:60px;width:500px;height:500px;transition:filter .9s ease}
+#hole{position:absolute;border:8px solid #FFD166;border-radius:50%;pointer-events:none;transition:all .9s ease;box-shadow:0 0 0 6px rgba(0,0,0,.25)}
+#card.won #hole{opacity:0}
+#card .q{position:absolute;right:16px;top:16px;z-index:3;width:110px;height:110px;border-radius:50%;background:#FF9EC7;color:#14204a;font-size:80px;font-weight:900;display:flex;align-items:center;justify-content:center;box-shadow:0 6px 0 rgba(0,0,0,.25)}
 #panel{position:absolute;left:800px;top:130px;width:1010px;height:620px;display:flex;flex-direction:column;gap:18px}
 #panel h2{font-size:84px;font-weight:900}
 #stars{font-size:70px;letter-spacing:10px}
@@ -65,7 +65,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0c1330;font-family:
   <div class="screen on" id="menu">
     <button class="btn ghost nav" id="back" onclick="location.href='index.html'">⬅️ Alle Spiele</button>
     <h1>Wer bin ich? 🕵️</h1>
-    <div class="sub">Errate, wer sich hinter dem Schatten versteckt!</div>
+    <div class="sub">Guck durchs Loch und errate, wer sich versteckt!</div>
     <div id="lvl"></div>
     <div id="topics"></div>
   </div>
@@ -75,7 +75,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0c1330;font-family:
       <div id="dots"></div>
       <button class="btn ghost nav" data-act="again">🔊 Nochmal hören</button>
     </div>
-    <div id="card"><div class="layer" id="sil"></div><div class="layer" id="col"></div><div class="q">?</div></div>
+    <div id="card"><div id="col"></div><div id="hole"></div><div class="q">?</div></div>
     <div id="panel">
       <h2 id="ptitle">Wer bin ich?</h2>
       <div id="stars"></div>
@@ -135,9 +135,25 @@ function renderDots(){var d=$('dots');d.innerHTML='';for(var i=0;i<R.ks.length;i
 function starsNow(){return Math.max(1,3-R.tips-(level==='hard'?R.errs:0));}
 function renderStars(){var n=starsNow();var h='';for(var i=0;i<3;i++)h+='<span class="'+(i<n?'':'off')+'">⭐</span>';$('stars').innerHTML=h;}
 function setClip(p){var c=$('col');c.style.clipPath=p;c.style.webkitClipPath=p;}
+// Guckloch: Größe (% der Karte), Unschärfe (px) je Stufe
+var STEPS={easy:[[15,12],[24,8],[34,4],[47,1.5]],hard:[[10,16],[17,11],[26,6],[38,2]]};
+function view(stage){var s=STEPS[level][stage],f=stage/3,x=R.px+(50-R.px)*f*0.6,y=R.py+(50-R.py)*f*0.6;
+  setClip('circle('+s[0]+'% at '+x.toFixed(1)+'% '+y.toFixed(1)+'%)');
+  var sv=$('col').querySelector('svg');if(sv)sv.style.filter='blur('+s[1]+'px)';
+  var h=$('hole'),r=s[0]*6.2*1.414/1.414;var rad=s[0]/100*Math.sqrt((620*620+620*620)/2);
+  h.style.width=h.style.height=(2*rad)+'px';h.style.left=(x/100*620-rad-8)+'px';h.style.top=(y/100*620-rad-8)+'px';h.style.opacity=1;}
+// zufällige Stelle, an der das Bild auch etwas zeigt
+function pickSpot(svg,cb){var done=false;function fin(x,y){if(done)return;done=true;cb(x,y);}
+  try{var img=new Image();img.onload=function(){try{var c=document.createElement('canvas');c.width=c.height=60;var g=c.getContext('2d');g.drawImage(img,0,0,60,60);var d=g.getImageData(0,0,60,60).data,pts=[];
+      for(var y=8;y<52;y++)for(var x=8;x<52;x++){if(d[(y*60+x)*4+3]>200)pts.push([x,y]);}
+      if(!pts.length)return fin(50,50);var p=pts[Math.floor(Math.random()*pts.length)];
+      fin(60/620*100*1+ (p[0]/60*500)/620*100, 60/620*100+(p[1]/60*500)/620*100);}catch(e){fin(50,50);}};
+    img.onerror=function(){fin(50,50);};
+    var s=svg.indexOf('xmlns')<0?svg.replace('<svg','<svg xmlns="http://www.w3.org/2000/svg"'):svg;
+    img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(s);setTimeout(function(){fin(50,50);},600);}catch(e){fin(50,50);}}
 function showItem(){
   var k=R.ks[R.i],it=IT[k];R.k=k;R.tips=0;R.done=false;R.errs=0;
-  $('sil').innerHTML=it.svg;$('col').innerHTML=it.svg;setClip('circle(0% at 50% 50%)');
+  $('col').innerHTML=it.svg;R.px=50;R.py=50;view(0);var myK=k;pickSpot(it.svg,function(x,y){if(R.k!==myK||R.done||R.tips>0)return;R.px=x;R.py=y;view(0);});
   $('card').classList.remove('won');$('card').querySelector('.q').style.display='flex';
   $('ptitle').textContent='Wer bin ich?';$('hints').innerHTML='';$('nextBtn').style.display='none';$('tipBtn').style.display='inline-flex';
   renderStars();renderDots();
@@ -159,8 +175,9 @@ function lockTip(){var b=$('tipBtn');clearInterval(tipTimer);
   var s=6;b.disabled=true;b.textContent='💡 Tipp in '+s;tipTimer=setInterval(function(){s--;if(s<=0){clearInterval(tipTimer);b.disabled=false;b.textContent='💡 Tipp';}else b.textContent='💡 Tipp in '+s;},1000);}
 function giveTip(prefix){
   if(R.done||R.tips>=3)return false;var it=IT[R.k];R.tips++;tone([700],0.06);
-  if(R.tips===1){setClip('circle('+(level==='hard'?17:24)+'% at 50% 50%)');addHint('🔍 Ein Stück in Farbe!');say((prefix||[]).concat(['Hier ist ein Tipp.']));}
-  else{var h=it.h[R.tips-2];addHint('💬 '+h);if(R.tips===3)setClip('circle('+(level==='hard'?24:32)+'% at 50% 50%)');say((prefix||[]).concat([h]));}
+  view(R.tips);
+  if(R.tips===1){addHint('🔍 Das Guckloch wird größer!');say((prefix||[]).concat(['Hier ist ein Tipp.']));}
+  else{var h=it.h[R.tips-2];addHint('💬 '+h);say((prefix||[]).concat([h]));}
   renderStars();lockTip();return true;}
 function addHint(t,big){var d=document.createElement('div');d.className='hint'+(big?' big':'');d.textContent=t;$('hints').appendChild(d);}
 function answer(b,k){
@@ -168,7 +185,7 @@ function answer(b,k){
   var it=IT[R.k];
   if(k===R.k){
     R.done=true;b.classList.add('right');clearInterval(tipTimer);
-    setClip('circle(80% at 50% 50%)');$('card').classList.add('won');$('card').querySelector('.q').style.display='none';
+    setClip('circle(80% at 50% 50%)');var sv=$('col').querySelector('svg');if(sv)sv.style.filter='blur(0px)';$('card').classList.add('won');$('card').querySelector('.q').style.display='none';
     tone([523,659,784,1047],0.09,'triangle');var r=$('card').getBoundingClientRect();burst([(r.left+r.width/2-OX)/SC,(r.top+r.height/2-OY)/SC],110);
     var st=starsNow();R.stars[R.i]=st;renderDots();
     $('ptitle').textContent='Richtig! 🎉';$('hints').innerHTML='';addHint(it.me+' '+it.f,true);
