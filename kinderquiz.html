@@ -40,6 +40,12 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0c1330;font-family:
 .tile.hint{animation:pulse 1s infinite}
 @keyframes shake{0%,100%{translate:0}20%{translate:-24px}40%{translate:20px}60%{translate:-12px}80%{translate:8px}}
 @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(255,209,102,.9)}50%{box-shadow:0 0 0 30px rgba(255,209,102,0)}}
+.txttile{color:#14204a;font-weight:900;text-align:center;line-height:1.05;padding:10px}
+.cap{position:absolute;bottom:18px;left:10px;right:10px;text-align:center;font-size:40px;font-weight:900;color:#14204a}
+.tile{position:relative}
+.tile.hascap .pic{width:250px;height:250px;margin-bottom:50px}
+#countbox .dispt{font-size:120px;font-weight:900}
+#countbox .showpic{width:220px;height:220px}
 .numtile{font-size:200px;font-weight:900;color:#14204a;line-height:1;display:flex;flex-direction:column;align-items:center}
 .numtile .nd{display:flex;gap:10px;margin-top:6px;flex-wrap:wrap;justify-content:center;max-width:280px}
 .numtile .nd b{width:30px;height:30px;border-radius:50%;background:#FF8A80;display:block}
@@ -81,7 +87,7 @@ html,body{width:100%;height:100%;overflow:hidden;background:#0c1330;font-family:
 <script src="kids-data.js"></script>
 <script>
 var K=window.KIDS, IT=K.items;
-var TOPICS=[
+var TOPICS=K.topics||[
   {id:'mix',name:'Alles gemischt',icon:'wuerfel',bg:'#FFD166'},
   {id:'tiere',name:'Tiere',icon:'kuh',bg:'#7DDE92'},
   {id:'essen',name:'Essen',icon:'apfel',bg:'#FF9EC7'},
@@ -107,8 +113,8 @@ var actx=null;
 function tone(fs,d,type){try{if(!actx){var AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;actx=new AC();}var t=actx.currentTime;
   fs.forEach(function(f,i){var o=actx.createOscillator(),g=actx.createGain();o.type=type||'sine';o.frequency.value=f;g.gain.setValueAtTime(0.0001,t+i*d);g.gain.exponentialRampToValueAtTime(0.22,t+i*d+0.02);g.gain.exponentialRampToValueAtTime(0.0001,t+i*d+d*1.6);o.connect(g);g.connect(actx.destination);o.start(t+i*d);o.stop(t+i*d+d*1.8);});}catch(e){}}
 // Speicher für Wiederholung
-var mem={};try{mem=JSON.parse(localStorage.getItem('kidsquiz')||'{}');}catch(e){}
-function saveMem(){try{localStorage.setItem('kidsquiz',JSON.stringify(mem));}catch(e){}}
+var MK=K.memkey||'kidsquiz';var mem={};try{mem=JSON.parse(localStorage.getItem(MK)||'{}');}catch(e){}
+function saveMem(){try{localStorage.setItem(MK,JSON.stringify(mem));}catch(e){}}
 function qid(q){return q.q+'|'+(q.ok||q.count||'');}
 // Bilder
 function shapeSvg(s,col){col=col||'#1E88E5';var st='fill="'+col+'" stroke="#14204a" stroke-width="4"';
@@ -120,8 +126,16 @@ function pic(k){var it=IT[k];if(!it)return '';
   if(it.svg)return it.svg;
   if(it.col)return '<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="44" fill="'+it.col+'" stroke="#14204a" stroke-width="4"/></svg>';
   if(it.shape)return shapeSvg(it.shape);
+  if(it.txt){var L=it.txt.length,fs=it.big?(L>1?170:220):(L>14?40:L>10?50:L>7?62:76);return '<div class="txttile" style="font-size:'+fs+'px">'+it.txt+'</div>';}
+  if(it.clk)return clockSvg(it.clk[0],it.clk[1]);
   if(it.num){var d='';for(var i=0;i<it.num;i++)d+='<b></b>';return '<div class="numtile">'+it.num+'<div class="nd">'+d+'</div></div>';}
   return '';}
+function clockSvg(h,m){var s='<svg viewBox="0 0 100 100"><circle cx="50" cy="50" r="46" fill="#fff" stroke="#14204a" stroke-width="5"/>';
+  for(var i=1;i<=12;i++){var a=i*Math.PI/6;s+='<text x="'+(50+36*Math.sin(a)).toFixed(1)+'" y="'+(50-36*Math.cos(a)+4.5).toFixed(1)+'" font-size="12" font-weight="900" text-anchor="middle" fill="#14204a" font-family="Nunito,sans-serif">'+i+'</text>';}
+  var ha=((h%12)+m/60)*Math.PI/6,ma=m*Math.PI/30;
+  s+='<line x1="50" y1="50" x2="'+(50+20*Math.sin(ha)).toFixed(1)+'" y2="'+(50-20*Math.cos(ha)).toFixed(1)+'" stroke="#E53935" stroke-width="6" stroke-linecap="round"/>';
+  s+='<line x1="50" y1="50" x2="'+(50+31*Math.sin(ma)).toFixed(1)+'" y2="'+(50-31*Math.cos(ma)).toFixed(1)+'" stroke="#1E88E5" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="50" r="4" fill="#14204a"/></svg>';return s;}
+function capOf(k){var it=IT[k];if(!K.labels||!it.svg)return '';if(it.short)return it.short;var l=it.l;return l.replace(/^(der|die|das) /,'');}
 function rnd(a){return a[Math.floor(Math.random()*a.length)];}
 function shuffle(a){a=a.slice();for(var i=a.length-1;i>0;i--){var j=Math.floor(Math.random()*(i+1));var t=a[i];a[i]=a[j];a[j]=t;}return a;}
 // Menü
@@ -150,10 +164,11 @@ function renderDots(){var d=$('dots');d.innerHTML='';for(var i=0;i<R.qs.length;i
 function showQ(){
   var q=R.qs[R.i];R.cur=build(q);R.err=0;R.done=false;
   $('qtext').textContent=q.q;
-  var cb=$('countbox');if(R.cur.count){cb.style.display='flex';cb.innerHTML='';for(var i=0;i<R.cur.n;i++){var s=document.createElement('span');s.className='ico';s.innerHTML=pic(R.cur.count);cb.appendChild(s);}}else cb.style.display='none';
-  var t=$('tiles');t.innerHTML='';t.style.bottom=R.cur.count?'60px':'110px';
+  var cb=$('countbox');if(q.show||q.disp){cb.style.display='flex';cb.innerHTML=q.show?'<span class="showpic">'+pic(q.show)+'</span>':'<span class="dispt">'+q.disp+'</span>';}
+  else if(R.cur.count){cb.style.display='flex';cb.innerHTML='';for(var i=0;i<R.cur.n;i++){var s=document.createElement('span');s.className='ico';s.innerHTML=pic(R.cur.count);cb.appendChild(s);}}else cb.style.display='none';
+  var t=$('tiles');t.innerHTML='';t.style.bottom=(R.cur.count||q.show||q.disp)?'60px':'110px';var small=R.cur.count||q.show||q.disp;
   R.cur.opts.forEach(function(k){var b=document.createElement('button');b.className='tile nav';b.setAttribute('data-k',k);
-    b.innerHTML='<div class="pic">'+pic(k)+'</div>';if(R.cur.count){b.style.width='330px';b.style.height='330px';}b.onclick=function(){answer(b,k);};t.appendChild(b);});
+    var cp=capOf(k);b.innerHTML='<div class="pic">'+pic(k)+'</div>'+(cp?'<div class="cap">'+cp+'</div>':'');if(cp)b.classList.add('hascap');if(small){b.style.width='330px';b.style.height='330px';if(cp){var pp=b.querySelector('.pic');pp.style.width='200px';pp.style.height='200px';}}if(cp&&cp.length>12)b.querySelector('.cap').style.fontSize='30px';b.onclick=function(){answer(b,k);};t.appendChild(b);});
   renderDots();
   setTimeout(function(){say([q.q]);},350);
   if(inputMode==='keys')setFocus(t.children[0]);
